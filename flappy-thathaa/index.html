@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My Custom Flappy Game</title>
+    <style>
+        body { margin: 0; background: #222; display: flex; justify-content: center; align-items: center; height: 100vh; color: white; font-family: sans-serif; }
+        canvas { border: 5px solid #444; background: #70c5ce; max-width: 100%; height: auto; }
+    </style>
+</head>
+<body>
+    <canvas id="game"></canvas>
+
+<script>
+const cvs = document.getElementById("game");
+const ctx = cvs.getContext("2d");
+cvs.width = 320; cvs.height = 480;
+
+// --- 1. ASSET LOADING ---
+const bird = new Image(); bird.src = "assets/bird.png";
+const pipe = new Image(); pipe.src = "assets/pipe.png";
+const flapSnd = new Audio("assets/flap.mp3");
+const dieSnd = new Audio("assets/die.mp3");
+
+// --- 2. GAME STATE ---
+let frames = 0;
+let score = 0;
+let state = "START"; // START, PLAY, GAMEOVER
+
+const birdObj = { x: 50, y: 150, w: 34, h: 26, gravity: 0.25, jump: 4.6, speed: 0 };
+const pipes = {
+    position: [],
+    gap: 100,
+    update: function() {
+        if (state !== "PLAY") return;
+        if (frames % 100 == 0) {
+            this.position.push({ x: cvs.width, y: -150 * (Math.random() + 1) });
+        }
+        for (let i = 0; i < this.position.length; i++) {
+            let p = this.position[i];
+            p.x -= 2;
+            // Collision
+            if (birdObj.x + birdObj.w > p.x && birdObj.x < p.x + 50 &&
+                (birdObj.y < p.y + 400 || birdObj.y + birdObj.h > p.y + 400 + this.gap)) {
+                dieSnd.play();
+                state = "GAMEOVER";
+            }
+            if (p.x + 50 < 0) { this.position.shift(); score++; }
+        }
+    }
+};
+
+// --- 3. INPUT ---
+window.addEventListener("mousedown", () => {
+    if (state === "START") state = "PLAY";
+    else if (state === "PLAY") { birdObj.speed = -birdObj.jump; flapSnd.play(); }
+    else if (state === "GAMEOVER") { location.reload(); }
+});
+
+// --- 4. MAIN LOOP ---
+function draw() {
+    ctx.fillStyle = "#70c5ce"; ctx.fillRect(0, 0, cvs.width, cvs.height);
+    
+    // Draw Bird
+    ctx.drawImage(bird, birdObj.x, birdObj.y, birdObj.w, birdObj.h);
+    
+    // Draw Pipes
+    pipes.position.forEach(p => {
+        ctx.drawImage(pipe, p.x, p.y, 50, 400); // Top
+        ctx.drawImage(pipe, p.x, p.y + 400 + pipes.gap, 50, 400); // Bottom
+    });
+
+    if (state === "PLAY") {
+        birdObj.speed += birdObj.gravity;
+        birdObj.y += birdObj.speed;
+        if (birdObj.y + birdObj.h >= cvs.height) state = "GAMEOVER";
+        pipes.update();
+    } else if (state === "START") {
+        ctx.fillStyle = "white"; ctx.fillText("CLICK TO START", 110, 240);
+    } else {
+        ctx.fillStyle = "red"; ctx.fillText("GAME OVER", 120, 240);
+    }
+    
+    ctx.fillStyle = "white"; ctx.font = "20px Arial";
+    ctx.fillText(score, 155, 50);
+    frames++;
+    requestAnimationFrame(draw);
+}
+draw();
+</script>
+</body>
+</html>
